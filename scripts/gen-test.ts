@@ -16,9 +16,16 @@ loadEnv({ path: ".env" });
 
 import { runTemplate } from "../lib/llm/client";
 import { parseWithSchema } from "../lib/llm/parse-structured";
+import { generateLinkedIn } from "../lib/prompts/generate-linkedin";
+import { GOAL_MODULES } from "../lib/prompts/goals/index";
 import { summarizeArticle } from "../lib/prompts/summarize-article";
 import { createAdminClient } from "../lib/supabase/admin";
-import { GoalSchema, SummaryResultSchema, type SourceItemRow } from "../lib/types";
+import {
+  GoalSchema,
+  SummaryResultSchema,
+  VoiceProfileSchema,
+  type SourceItemRow,
+} from "../lib/types";
 
 function argValue(flag: string): string | undefined {
   const index = process.argv.indexOf(flag);
@@ -58,9 +65,53 @@ async function main() {
       console.error(`--goal must be one of: ${GoalSchema.options.join(", ")}`);
       process.exit(1);
     }
-    // Wired up with the generation engine (plan.md MVP-9, this session's block 2).
-    console.error("--goal generation lands with the MVP-9 commit — summarize-only for now.");
-    process.exit(1);
+
+    const { data: profileRow } = await db
+      .from("voice_profiles")
+      .select("profile")
+      .eq("user_id", sourceItem.user_id)
+      .maybeSingle();
+    const profile = VoiceProfileSchema.safeParse(profileRow?.profile);
+    if (!profile.success) {
+      console.error(
+        `user ${sourceItem.user_id} has no valid voice profile — complete onboarding first.`
+      );
+      process.exit(1);
+    }
+
+    // Deliberately does NOT insert a draft or flip item status — this is the
+    // §8.7 eyeball loop, not a generation surface.
+    const vars = {
+      profile: profile.data,
+      goalFragment: GOAL_MODULES[goal.data].fragment,
+      summary: sourceItem.summary ?? "",
+      tags: sourceItem.tags,
+      articleTitle: sourceItem.title,
+      articleUrl: sourceItem.url,
+    };
+    section("SYSTEM PROMPT", generateLinkedIn.system);
+    section("USER PROMPT", generateLinkedIn.buildUser(vars));
+
+    const result = await runTemplate({
+      db,
+      template: generateLinkedIn,
+      vars,
+      userId: sourceItem.user_id,
+      kind: "generation",
+      sourceItemId: sourceItem.id,
+    });
+
+    section("RAW OUTPUT", result.text);
+    section(
+      "STATS",
+      [
+        `chars: ${result.text.trim().length} (target 900-1300)`,
+        `skip token: ${result.text.trim() === "SKIP" ? "YES — banned topic" : "no"}`,
+        `tokens in: ${result.tokensIn}  out: ${result.tokensOut}`,
+        `template ${generateLinkedIn.id}@${generateLinkedIn.version}, model ${generateLinkedIn.model}`,
+      ].join("\n")
+    );
+    return;
   }
 
   const vars = { title: sourceItem.title, content: sourceItem.content ?? "" };

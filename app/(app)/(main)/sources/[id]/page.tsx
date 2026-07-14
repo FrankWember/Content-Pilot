@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { createServerClient } from "@/lib/supabase/server";
 import type { SourceItemRow, SourceRow } from "@/lib/types";
+import { GenerateDraftButton } from "@/components/sources/generate-draft-button";
 import { Badge } from "@/components/ui/badge";
 
 const STATUS_LABEL: Record<SourceItemRow["status"], string> = {
@@ -91,9 +92,10 @@ export default async function SourceDetailPage({
                 >
                   {item.title}
                 </a>
-                <Badge variant="outline" className="shrink-0">
-                  {STATUS_LABEL[item.status]}
-                </Badge>
+                <div className="flex shrink-0 items-center gap-3">
+                  <Badge variant="outline">{STATUS_LABEL[item.status]}</Badge>
+                  <GenerateDraftButton itemId={item.id} status={item.status} />
+                </div>
               </div>
               {item.published_at && (
                 <p className="text-sm text-muted-foreground">
