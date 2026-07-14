@@ -26,7 +26,9 @@ column, an index on their main FK, and full RLS keyed to `auth.uid() = user_id`.
    `last_polled_at`, `unique(user_id, url)`.
 3. **source_items** — fetched articles. `source_id`, `guid`, `url`, `title`,
    `content`, `summary`, `tags text[]`, `status` (new | summarized | skipped |
-   used), `published_at`, `unique(source_id, guid)` (dedupe key).
+   used), `published_at`, `unique(source_id, guid)` (dedupe key), plus
+   `content_hash` (sha256 of url+title+feed content) with a partial unique
+   index `(source_id, content_hash)` to catch guid-churning re-posts.
 4. **drafts** — generated LinkedIn drafts. `source_item_id`, `goal`, `body`,
    `status` (pending | approved | rejected | copied), `flagged`, `flag_reason`,
    `history jsonb` (DraftHistorySchema).
@@ -67,9 +69,11 @@ pre-fills existing values.
 
 ### MVP-5 — Feed polling cron
 `/api/cron/poll`: Bearer-secret protected, fetch each active feed (rss-parser),
-insert new `source_items` deduped by `(source_id, guid)`, per-item try/catch,
-failure counter → auto-pause at 5 (§10.4), return run summary (§6.4).
-**Done when:** dedupe proven in tests; one bad feed never aborts the run.
+insert new `source_items` deduped by `(source_id, guid)` AND by
+`(source_id, content_hash)`, at most 10 new items per source per run,
+per-item try/catch, failure counter → auto-pause at 5 (§10.4), return run
+summary (§6.4).
+**Done when:** both dedupe keys proven in tests; one bad feed never aborts the run.
 
 ### MVP-6 — Article text extraction
 Extract readable article text (@mozilla/readability + jsdom) into
@@ -88,11 +92,15 @@ tested; caps return friendly 429.
 `source_items.summary/tags/status=summarized`.
 **Done when:** summaries persist; parse failure falls back to feed description.
 
-### MVP-9 — Daily generation cron
-`/api/cron/generate`: for fresh summarized items, run `generate-linkedin@v1`
-(voice + goal module + summary) → insert `drafts`; SKIP on banned topics marks
-the item skipped (§8.3).
-**Done when:** drafts produced under caps; SKIP path works; run summary returned.
+### MVP-9 — Daily generation cron + manual generate
+`/api/cron/generate`: per user, target 3 drafts/day from the newest summarized
+unused items, run `generate-linkedin@v1` (voice + goal module + summary) →
+insert `drafts` (provenance via `source_item_id`, item marked `used`); SKIP on
+banned topics marks the item skipped (§8.3). Plus a user-triggered "Generate
+draft" action on the source detail page using the same generation path,
+cap-checked per §8.6.
+**Done when:** drafts produced under caps; SKIP path works; run summary
+returned; manual generation works from the UI.
 
 ### MVP-10 — Drafts review queue
 `/drafts`: the core screen — inline edit with 800ms debounced autosave,
@@ -101,11 +109,17 @@ approve/reject/copy optimistic flips (§7.4/§7.7).
 **Done when:** the review loop is fully usable; loading/empty/error states exist.
 
 ### MVP-11 — Regenerate draft
-`regenerate-draft@v1`: previous draft + user note → revised draft, appended to
-`drafts.history`.
-**Done when:** regeneration persists history; counts against caps.
+`regenerate-draft@v1`: previous draft + user note → revised draft, previous
+version preserved in `drafts.history`, with one-click revert to the prior
+version.
+**Done when:** regeneration persists history; revert restores the previous
+body; counts against caps.
 
-### MVP-12 — Post-generation safety check
+### MVP-12 — Post-generation safety check + deploy readiness
 Verbatim-overlap check (plain code, not an LLM call): any 12+ consecutive words
 shared with the source sets `flagged=true` + reason; UI shows a warning badge.
-**Done when:** overlapping/non-overlapping fixtures pass; badge renders.
+Plus production readiness: `vercel.json` cron definitions, `DEPLOY.md` with
+exact deploy steps and the full env var list, and a §7.2/§7.3/§10.3 polish
+audit of every list, form, and error message.
+**Done when:** overlapping/non-overlapping fixtures pass; badge renders; the
+app deploys to Vercel following DEPLOY.md alone.

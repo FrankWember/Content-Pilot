@@ -81,6 +81,15 @@ export const AddSourceBodySchema = z.object({
 });
 export type AddSourceBody = z.infer<typeof AddSourceBodySchema>;
 
+/** summarize-article@v1 output (§8.4 validates every parsed LLM response). */
+export const SummaryResultSchema = z.object({
+  summary: z.string().min(1).max(600),
+  // The prompt demands exactly 3 tags; tolerate near-misses (callers slice to 3)
+  // rather than burning a retry on a 2- or 4-tag response.
+  tags: z.array(z.string().min(1).max(60)).min(1).max(6),
+});
+export type SummaryResult = z.infer<typeof SummaryResultSchema>;
+
 /* ----------------------------------------------------- jsonb: draft history */
 
 /** One regeneration turn kept on a draft (§8.2 regenerate-draft). */

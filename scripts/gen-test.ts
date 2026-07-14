@@ -1,14 +1,94 @@
 /**
- * Prompt eyeball tool (CLAUDE.md §8.7).
+ * Prompt eyeball tool (CLAUDE.md §8.7):
+ *   npm run gen-test -- --item <source_item_id>                 → summarize
+ *   npm run gen-test -- --item <source_item_id> --goal <goal>   → LinkedIn draft
  *
- * Usage (from MVP-8, once /lib/llm and /lib/prompts exist):
- *   npm run gen-test -- --item <source_item_id> --goal engagement
- *
- * The npm script is wired now (MVP-1) so it exists, but generation itself is
- * out of scope until the LLM stories land. Fail loudly rather than pretend.
+ * Prints the EXACT composed prompt (system + user), the raw model output,
+ * parsed result, and token counts. Uses the admin client (dev tool, runs
+ * outside request context). Tokens are logged to generation_log as always
+ * (§8.6); per-user daily caps are NOT enforced here — this is the human's
+ * quality-iteration loop, not a user surface.
  */
-console.error(
-  "gen-test is not implemented yet — the LLM pipeline arrives in MVP-8. " +
-    "This stub exists so `npm run gen-test` is wired per CLAUDE.md §14."
-);
-process.exit(1);
+import { config as loadEnv } from "dotenv";
+
+loadEnv({ path: ".env.local" });
+loadEnv({ path: ".env" });
+
+import { runTemplate } from "../lib/llm/client";
+import { parseWithSchema } from "../lib/llm/parse-structured";
+import { summarizeArticle } from "../lib/prompts/summarize-article";
+import { createAdminClient } from "../lib/supabase/admin";
+import { GoalSchema, SummaryResultSchema, type SourceItemRow } from "../lib/types";
+
+function argValue(flag: string): string | undefined {
+  const index = process.argv.indexOf(flag);
+  return index >= 0 ? process.argv[index + 1] : undefined;
+}
+
+function section(title: string, body: string) {
+  console.log(`\n━━━ ${title} ${"━".repeat(Math.max(0, 60 - title.length))}\n`);
+  console.log(body);
+}
+
+async function main() {
+  const itemId = argValue("--item");
+  const goalArg = argValue("--goal");
+  if (!itemId) {
+    console.error(
+      "Usage: npm run gen-test -- --item <source_item_id> [--goal engagement|conversion|thought-leadership]"
+    );
+    process.exit(1);
+  }
+
+  const db = createAdminClient();
+  const { data: item, error } = await db
+    .from("source_items")
+    .select("*")
+    .eq("id", itemId)
+    .maybeSingle();
+  if (error || !item) {
+    console.error(`source_item ${itemId} not found${error ? `: ${error.message}` : ""}`);
+    process.exit(1);
+  }
+  const sourceItem = item as SourceItemRow;
+
+  if (goalArg) {
+    const goal = GoalSchema.safeParse(goalArg);
+    if (!goal.success) {
+      console.error(`--goal must be one of: ${GoalSchema.options.join(", ")}`);
+      process.exit(1);
+    }
+    // Wired up with the generation engine (plan.md MVP-9, this session's block 2).
+    console.error("--goal generation lands with the MVP-9 commit — summarize-only for now.");
+    process.exit(1);
+  }
+
+  const vars = { title: sourceItem.title, content: sourceItem.content ?? "" };
+  section("SYSTEM PROMPT", summarizeArticle.system);
+  section("USER PROMPT", summarizeArticle.buildUser(vars));
+
+  const result = await runTemplate({
+    db,
+    template: summarizeArticle,
+    vars,
+    userId: sourceItem.user_id,
+    kind: "summary",
+    sourceItemId: sourceItem.id,
+  });
+
+  section("RAW OUTPUT", result.text);
+  const parsed = parseWithSchema(result.text, SummaryResultSchema);
+  section(
+    "PARSED",
+    parsed.ok ? JSON.stringify(parsed.data, null, 2) : `PARSE FAILED: ${parsed.error}`
+  );
+  section(
+    "TOKENS",
+    `in: ${result.tokensIn}  out: ${result.tokensOut}  (template ${summarizeArticle.id}@${summarizeArticle.version}, model ${summarizeArticle.model})`
+  );
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
