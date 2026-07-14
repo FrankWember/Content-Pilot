@@ -1,3 +1,4 @@
+import path from "node:path";
 import { defineConfig } from "vitest/config";
 import { config as loadEnv } from "dotenv";
 
@@ -7,6 +8,10 @@ loadEnv({ path: ".env.local" });
 loadEnv({ path: ".env.test.local" });
 
 export default defineConfig({
+  resolve: {
+    // Mirror tsconfig's "@/*" so tests import app code the same way it does.
+    alias: { "@": path.resolve(__dirname, ".") },
+  },
   test: {
     environment: "node",
     include: ["tests/**/*.test.ts"],

@@ -52,7 +52,7 @@ export type GenerationKind = z.infer<typeof GenerationKindSchema>;
  * is jsonb rather than columns (§5.6).
  */
 export const VoiceProfileSchema = z.object({
-  brandName: z.string().min(1).max(120),
+  brandName: z.string().min(1, "Enter your brand name.").max(120),
   description: z.string().max(2000).default(""),
   tone: z.array(z.string().max(40)).max(10).default([]),
   audience: z.string().max(500).default(""),
@@ -65,6 +65,21 @@ export const VoiceProfileSchema = z.object({
     .default({ count: 3, placement: "end" }),
 });
 export type VoiceProfile = z.infer<typeof VoiceProfileSchema>;
+
+/* --------------------------------------------------------- API boundaries */
+
+/** PUT /api/voice-profile body (onboarding now, settings in MVP-4). */
+export const VoiceProfileUpsertSchema = z.object({
+  profile: VoiceProfileSchema,
+  goal: GoalSchema,
+});
+export type VoiceProfileUpsert = z.infer<typeof VoiceProfileUpsertSchema>;
+
+/** POST /api/sources body. Full reachability checks live in /lib/ingest. */
+export const AddSourceBodySchema = z.object({
+  url: z.string().trim().url("Enter a valid URL.").max(2048),
+});
+export type AddSourceBody = z.infer<typeof AddSourceBodySchema>;
 
 /* ----------------------------------------------------- jsonb: draft history */
 

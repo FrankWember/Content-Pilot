@@ -50,8 +50,11 @@ cannot read/mutate B on all five tables; lint + typecheck clean.
 ### MVP-2 — Source management
 `/sources`: add a feed (validated URL, SSRF guard per §4.6), list feeds with
 active/paused badges, delete a feed, and list that source's `source_items`.
+Max 10 sources per user (friendly 429 beyond). Includes a hardcoded starter
+catalog — 5 industries × 3–4 feeds each — with one-click add that goes through
+the same validation path as manual entry.
 **Done when:** CRUD works under RLS; loading/empty/error states exist; invalid
-or unreachable URLs show human errors.
+or unreachable URLs show human errors; the cap and catalog work.
 
 ### MVP-3 — Brand voice onboarding wizard
 `/onboarding`: capture VoiceProfileSchema fields + a goal, write `voice_profiles`.
