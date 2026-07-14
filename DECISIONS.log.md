@@ -34,3 +34,36 @@ Why: RLS is a database feature and cannot be meaningfully mocked; the suite uses
 service-role seeding + two authenticated clients. When env vars are missing it
 prints a warning and skips rather than passing silently. Alternatives rejected:
 mocking the DB (would not test RLS at all). Reversible: yes.
+
+## 2026-07-14 MVP-2 — Feed fetch also blocks private/loopback/link-local hosts
+Why: §4.6 literally requires only scheme/timeout/redirect/size guards, but
+allowing http://169.254.169.254 or 10.x targets defeats the SSRF guard's
+purpose; hostname checks re-run on every redirect hop. DNS rebinding remains
+out of MVP scope. Alternatives rejected: literal-spec-only (weaker), resolved-IP
+pinning (complexity). Reversible: yes.
+
+## 2026-07-14 MVP-2 — Source cap (10) returns 429; duplicates return 400
+Why: §6.2 assigns 429 to caps; a duplicate URL is bad input, not a cap, and
+§6.2 offers no 409, so 400 with "You've already added this feed." Cap is
+checked before the feed fetch so capped users cost nothing. Reversible: yes.
+
+## 2026-07-14 MVP-2 — Starter catalog picks + shared { data }/{ error } helpers
+Why: catalog is 16 mainstream feeds (Tech/Marketing/Finance/Healthcare/HR),
+each curl-verified on 2026-07-14; CMI, HBR, Fierce Healthcare and TLNT
+candidates failed verification and were dropped. One-click add reuses
+POST /api/sources so rot degrades to the normal human error. lib/api.ts
+(jsonData/jsonError) keeps every route on the §6.1 shape. Reversible: yes.
+
+## 2026-07-14 MVP-3 — Onboarding gate via app/(app)/(main) route group
+Why: drafts/sources/settings moved into a (main) group whose layout redirects
+to /onboarding when no voice profile exists; onboarding sits outside the group
+so the gate cannot loop, with no path-sniffing or per-request middleware DB
+query. Onboarding submits with a full-page navigation so the gate re-evaluates
+fresh. URLs are unchanged. Alternatives rejected: middleware DB check (every
+request), per-page checks (repetitive). Reversible: yes.
+
+## 2026-07-14 MVP-3 — Single sectioned form instead of a multi-step wizard
+Why: plan.md says "wizard" but a one-page form with three card sections
+(basics / audience & boundaries / style & goal) captures the same fields with
+less state and satisfies the acceptance criteria; pre-fill on re-entry works
+the same. Reversible: yes (UI-only).
