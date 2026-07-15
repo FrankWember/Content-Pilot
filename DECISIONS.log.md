@@ -67,3 +67,42 @@ Why: plan.md says "wizard" but a one-page form with three card sections
 (basics / audience & boundaries / style & goal) captures the same fields with
 less state and satisfies the acceptance criteria; pre-fill on re-entry works
 the same. Reversible: yes (UI-only).
+
+## 2026-07-15 MVP-5 — content_hash = sha256(url \n title \n feed content); per-item inserts
+Why: human directed "URL + content hash" dedupe; hashing url+title+content
+catches guid churn without false-positive collisions on repeated descriptions.
+Two unique keys can't share one upsert onConflict, so items insert one-by-one
+treating 23505 as "duplicate, skip" — per-item isolation was required anyway.
+Capped at 10 new items/source/run to bound first-poll duration. Reversible: yes.
+
+## 2026-07-15 MVP-8 — summarization runs inside /api/cron/poll; fallback = truncated content
+Why: §3's fixed layout has only two crons; summarizing right after ingestion
+keeps generate lean. ≤50 LLM calls/run and per-user remaining-budget checks
+bound spend. plan.md's "feed description" fallback maps to truncating the
+stored content (which IS the description when extraction failed) since the
+description isn't stored separately. Cap days roll at UTC midnight.
+Reversible: yes.
+
+## 2026-07-15 MVP-7 — model tiers per template; gen-test logs tokens but skips caps
+Why: summaries are high-volume/low-stakes (claude-haiku-4-5), generation is
+the product (claude-sonnet-5); model is a field on each versioned template.
+gen-test is the human's §8.7 eyeball loop: it logs tokens (§8.6 no exceptions)
+but doesn't enforce per-user caps and never mutates item/draft state.
+Reversible: yes.
+
+## 2026-07-15 MVP-9 — cron routes are GET; generation fetches quota+3 items
+Why: Vercel Cron invokes with GET and auto-sends `Authorization: Bearer
+$CRON_SECRET` when that env var exists — exactly §4.3's scheme. The 3/day
+target fetches a few extra summarized items so banned-topic SKIPs don't leave
+the quota unfilled. Reversible: yes.
+
+## 2026-07-15 MVP-11 — revert swaps current body with newest revision
+Why: swapping (rather than popping) makes revert itself revertible and keeps
+history length constant — no unbounded growth from toggling. The swapped-in
+entry keeps the revision's note. Reversible: yes.
+
+## 2026-07-15 MVP-12 — overlap re-checked on regenerate and revert; not on manual edits
+Why: the flag must always describe the CURRENT body, so every server-side body
+write (generate, regenerate, revert) recomputes it. Manual textarea edits are
+the user's own words — checking them would nag users about their own writing.
+Reversible: yes.
