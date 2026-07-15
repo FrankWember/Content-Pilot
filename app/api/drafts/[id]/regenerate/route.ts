@@ -7,6 +7,7 @@ import { runTemplate } from "@/lib/llm/client";
 import { log } from "@/lib/log";
 import { GOAL_MODULES } from "@/lib/prompts/goals/index";
 import { regenerateDraft } from "@/lib/prompts/regenerate-draft";
+import { overlapFlag } from "@/lib/safety/overlap";
 import { createServerClient } from "@/lib/supabase/server";
 import {
   DraftHistorySchema,
@@ -83,14 +84,17 @@ export async function POST(
   }
 
   // The source summary grounds the revision; a deleted item degrades to "".
+  // Content is kept for the MVP-12 overlap re-check on the revised body.
   let summary = "";
+  let sourceText = "";
   if (draft.source_item_id) {
     const { data: item } = await supabase
       .from("source_items")
-      .select("summary")
+      .select("summary, content")
       .eq("id", draft.source_item_id)
       .maybeSingle();
     summary = item?.summary ?? "";
+    sourceText = item?.content ?? summary;
   }
 
   try {
@@ -125,6 +129,8 @@ export async function POST(
           note,
           at: new Date().toISOString(),
         }),
+        // MVP-12: re-check the revised body against the source (§8.5).
+        ...overlapFlag(text, sourceText),
       })
       .eq("id", draft.id)
       .select()

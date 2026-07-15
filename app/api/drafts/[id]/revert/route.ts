@@ -3,6 +3,7 @@ import { z } from "zod";
 import { jsonData, jsonError } from "@/lib/api";
 import { revertLast } from "@/lib/drafts/history";
 import { log } from "@/lib/log";
+import { overlapFlag } from "@/lib/safety/overlap";
 import { createServerClient } from "@/lib/supabase/server";
 import { DraftHistorySchema, type DraftRow } from "@/lib/types";
 
@@ -46,9 +47,25 @@ export async function POST(
     return jsonError(400, "no_history", "There's no earlier version to revert to.");
   }
 
+  // MVP-12: the flag must describe the body being restored, not the one
+  // being abandoned — re-check against the source (§8.5).
+  let sourceText = "";
+  if (draft.source_item_id) {
+    const { data: item } = await supabase
+      .from("source_items")
+      .select("summary, content")
+      .eq("id", draft.source_item_id)
+      .maybeSingle();
+    sourceText = item?.content ?? item?.summary ?? "";
+  }
+
   const { data: updated, error: updateError } = await supabase
     .from("drafts")
-    .update({ body: reverted.body, history: reverted.history })
+    .update({
+      body: reverted.body,
+      history: reverted.history,
+      ...overlapFlag(reverted.body, sourceText),
+    })
     .eq("id", draft.id)
     .select()
     .single();

@@ -4,6 +4,7 @@ import { runTemplate } from "@/lib/llm/client";
 import { log } from "@/lib/log";
 import { generateLinkedIn } from "@/lib/prompts/generate-linkedin";
 import { GOAL_MODULES } from "@/lib/prompts/goals/index";
+import { overlapFlag } from "@/lib/safety/overlap";
 import type { DraftRow, Goal, SourceItemRow, VoiceProfile } from "@/lib/types";
 
 /**
@@ -62,6 +63,9 @@ export async function generateDraft({
     return { outcome: "skipped" };
   }
 
+  // MVP-12: verbatim-overlap safety check on every generated body (§8.5).
+  const flag = overlapFlag(text, item.content ?? item.summary ?? "");
+
   const { data: draft, error: insertError } = await db
     .from("drafts")
     .insert({
@@ -71,6 +75,7 @@ export async function generateDraft({
       body: text,
       status: "pending",
       history: [],
+      ...flag,
     })
     .select()
     .single();

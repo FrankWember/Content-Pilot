@@ -2,10 +2,12 @@ import path from "node:path";
 import { defineConfig } from "vitest/config";
 import { config as loadEnv } from "dotenv";
 
-// Tests read Supabase connection details from .env.local (falling back to the
-// shell environment). RLS tests need a running local Supabase — see tests/README.md.
+// Tests read Supabase connection details from .env.local, then .env (first
+// value wins, so local overrides still apply). The RLS suite needs a real
+// Supabase — local via `supabase start`, or the linked hosted project.
 loadEnv({ path: ".env.local" });
 loadEnv({ path: ".env.test.local" });
+loadEnv({ path: ".env" });
 
 export default defineConfig({
   resolve: {

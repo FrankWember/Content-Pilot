@@ -133,6 +133,42 @@ describe("generateDraft", () => {
     expect(itemUpdates).toContainEqual({ id: "item-1", patch: { status: "skipped" } });
   });
 
+  it("flags a draft that copies 12+ consecutive words from the source (§8.5)", async () => {
+    const stolen =
+      "the quarterly numbers show a clear shift toward retention over acquisition spending this year";
+    const { db, drafts } = makeDraftDb();
+    const result = await generateDraft({
+      db,
+      userId: "user-1",
+      item: makeItem({ content: `Long article intro. ${stolen} And a long article outro.` }),
+      profile: PROFILE,
+      goal: "engagement",
+      runTemplateFn: llm(`My hot take: ${stolen}. What do you think?`),
+    });
+
+    expect(result.outcome).toBe("drafted");
+    expect(drafts[0]).toMatchObject({ flagged: true });
+    expect(String(drafts[0].flag_reason)).toContain("consecutive words");
+  });
+
+  it("leaves an original draft unflagged", async () => {
+    const { db, drafts } = makeDraftDb();
+    await generateDraft({
+      db,
+      userId: "user-1",
+      item: makeItem({
+        content:
+          "A completely different long body of source text about supply chains and vendor management practices in mid-market retail organizations today.",
+      }),
+      profile: PROFILE,
+      goal: "engagement",
+      runTemplateFn: llm(
+        "Original perspective here.\n\nNothing borrowed from the article at all, just synthesis and a question for the reader to answer below."
+      ),
+    });
+    expect(drafts[0]).toMatchObject({ flagged: false, flag_reason: null });
+  });
+
   it("does not treat a post that merely mentions SKIP as the token", async () => {
     const { db, drafts } = makeDraftDb();
     const result = await generateDraft({
