@@ -1,14 +1,16 @@
+import { Skeleton } from "@/components/ui/skeleton";
+
 export default function SourceDetailLoading() {
   return (
     <section className="space-y-6" aria-busy>
       <div className="space-y-2">
-        <div className="h-5 w-24 animate-pulse rounded-md bg-muted" />
-        <div className="h-8 w-64 animate-pulse rounded-md bg-muted" />
-        <div className="h-5 w-96 animate-pulse rounded-md bg-muted" />
+        <Skeleton className="h-5 w-24" />
+        <Skeleton className="h-8 w-64" />
+        <Skeleton className="h-5 w-96" />
       </div>
-      <div className="space-y-px overflow-hidden rounded-lg border">
+      <div className="space-y-3">
         {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="h-14 animate-pulse bg-muted/50" />
+          <Skeleton key={i} className="h-16 rounded-xl" />
         ))}
       </div>
     </section>

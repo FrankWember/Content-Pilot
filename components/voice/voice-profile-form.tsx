@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { toast } from "sonner";
 
 import {
   VoiceProfileUpsertSchema,
@@ -54,10 +54,19 @@ const EMPTY_DEFAULTS: VoiceProfileUpsert = {
 
 export function VoiceProfileForm({
   defaultValues,
+  onSaved,
+  submitLabel = "Save and continue",
 }: {
   defaultValues: VoiceProfileUpsert | null;
+  /**
+   * Called after a successful save. Defaults to a full navigation to
+   * /sources so the (main) layout gate re-evaluates with the new profile
+   * instead of serving a cached redirect — the onboarding flow. Settings
+   * passes its own handler to save in place instead of navigating away.
+   */
+  onSaved?: () => void;
+  submitLabel?: string;
 }) {
-  const [serverError, setServerError] = useState<string | null>(null);
   const {
     register,
     handleSubmit,
@@ -69,7 +78,6 @@ export function VoiceProfileForm({
   });
 
   async function onSubmit(values: VoiceProfileUpsert) {
-    setServerError(null);
     const res = await fetch("/api/voice-profile", {
       method: "PUT",
       headers: { "content-type": "application/json" },
@@ -77,14 +85,14 @@ export function VoiceProfileForm({
     });
     if (!res.ok) {
       const body = await res.json().catch(() => null);
-      setServerError(
-        body?.error?.message ?? "We couldn't save your profile — try again."
-      );
+      toast.error(body?.error?.message ?? "We couldn't save your profile — try again.");
       return;
     }
-    // Full navigation so the (main) layout gate re-evaluates with the new
-    // profile instead of serving a cached redirect.
-    window.location.assign("/sources");
+    if (onSaved) {
+      onSaved();
+    } else {
+      window.location.assign("/sources");
+    }
   }
 
   return (
@@ -244,7 +252,7 @@ export function VoiceProfileForm({
               {GOALS.map((goal) => (
                 <label
                   key={goal.value}
-                  className="cursor-pointer rounded-lg border p-4 text-sm has-[:checked]:border-primary has-[:checked]:ring-1 has-[:checked]:ring-primary"
+                  className="cursor-pointer rounded-lg border p-4 text-sm transition-colors hover:border-primary/50 has-[:checked]:border-primary has-[:checked]:bg-primary/5 has-[:checked]:ring-1 has-[:checked]:ring-primary"
                 >
                   <input
                     type="radio"
@@ -266,10 +274,8 @@ export function VoiceProfileForm({
         </CardContent>
       </Card>
 
-      {serverError && <p className="text-sm text-destructive">{serverError}</p>}
-
       <Button type="submit" disabled={isSubmitting}>
-        {isSubmitting ? "Saving…" : "Save and continue"}
+        {isSubmitting ? "Saving…" : submitLabel}
       </Button>
     </form>
   );

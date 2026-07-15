@@ -3,6 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { Sparkles } from "lucide-react";
 
 import type { SourceItemStatus } from "@/lib/types";
 import { Button } from "@/components/ui/button";
@@ -10,8 +12,7 @@ import { Button } from "@/components/ui/button";
 type State =
   | { phase: "idle" }
   | { phase: "generating" }
-  | { phase: "done"; skipped: boolean }
-  | { phase: "error"; message: string };
+  | { phase: "done"; skipped: boolean };
 
 export function GenerateDraftButton({
   itemId,
@@ -40,10 +41,8 @@ export function GenerateDraftButton({
     });
     if (!res.ok) {
       const body = await res.json().catch(() => null);
-      setState({
-        phase: "error",
-        message: body?.error?.message ?? "We couldn't generate that draft — try again.",
-      });
+      toast.error(body?.error?.message ?? "We couldn't generate that draft — try again.");
+      setState({ phase: "idle" });
       return;
     }
     const body = await res.json();
@@ -62,18 +61,14 @@ export function GenerateDraftButton({
   }
 
   return (
-    <div className="flex flex-col items-end gap-1">
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={generate}
-        disabled={state.phase === "generating"}
-      >
-        {state.phase === "generating" ? "Generating…" : "Generate draft"}
-      </Button>
-      {state.phase === "error" && (
-        <p className="max-w-64 text-right text-xs text-destructive">{state.message}</p>
-      )}
-    </div>
+    <Button
+      variant="outline"
+      size="sm"
+      onClick={generate}
+      disabled={state.phase === "generating"}
+    >
+      <Sparkles className="h-4 w-4" />
+      {state.phase === "generating" ? "Generating…" : "Generate draft"}
+    </Button>
   );
 }

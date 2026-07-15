@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Rss } from "lucide-react";
 
 import { MAX_SOURCES } from "@/lib/constants";
 import { createServerClient } from "@/lib/supabase/server";
@@ -7,6 +8,7 @@ import { AddSourceForm } from "@/components/sources/add-source-form";
 import { DeleteSourceButton } from "@/components/sources/delete-source-button";
 import { SourceCatalog } from "@/components/sources/source-catalog";
 import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
 
 export default async function SourcesPage() {
   const supabase = await createServerClient();
@@ -41,7 +43,10 @@ export default async function SourcesPage() {
       <AddSourceForm sourceCount={list.length} />
 
       {list.length === 0 ? (
-        <div className="rounded-lg border border-dashed p-8 text-center">
+        <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed p-10 text-center">
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted">
+            <Rss className="h-6 w-6 text-muted-foreground" />
+          </div>
           <h2 className="font-medium">No feeds yet</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             Add your first RSS feed above, or pick a few from the starter
@@ -49,47 +54,50 @@ export default async function SourcesPage() {
           </p>
         </div>
       ) : (
-        <ul className="divide-y rounded-lg border">
+        <div className="grid gap-4 sm:grid-cols-2">
           {list.map((source) => {
             const count = itemCounts.get(source.id) ?? 0;
             return (
-              <li
+              <Card
                 key={source.id}
-                className="flex items-center justify-between gap-4 p-4"
+                className="flex min-w-0 items-start justify-between gap-4 p-4 transition-shadow hover:shadow-md"
               >
-                <div className="min-w-0 space-y-1">
-                  <div className="flex items-center gap-2">
-                    <Link
-                      href={`/sources/${source.id}`}
-                      className="truncate font-medium hover:underline"
-                    >
-                      {source.title ?? source.url}
-                    </Link>
-                    {source.is_active ? (
-                      <Badge variant="secondary">Active</Badge>
-                    ) : (
-                      <Badge variant="destructive">
-                        Paused — repeated errors
-                      </Badge>
-                    )}
+                <div className="flex min-w-0 items-start gap-3">
+                  <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <Rss className="h-4 w-4" />
                   </div>
-                  <p className="truncate text-sm text-muted-foreground">
-                    {source.url}
-                  </p>
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link
+                        href={`/sources/${source.id}`}
+                        className="truncate font-medium hover:underline"
+                      >
+                        {source.title ?? source.url}
+                      </Link>
+                      {source.is_active ? (
+                        <Badge variant="secondary">Active</Badge>
+                      ) : (
+                        <Badge variant="destructive">
+                          Paused — repeated errors
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="truncate text-sm text-muted-foreground">
+                      {source.url}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {count} {count === 1 ? "article" : "articles"}
+                    </p>
+                  </div>
                 </div>
-                <div className="flex shrink-0 items-center gap-4">
-                  <span className="text-sm text-muted-foreground">
-                    {count} {count === 1 ? "article" : "articles"}
-                  </span>
-                  <DeleteSourceButton
-                    sourceId={source.id}
-                    sourceTitle={source.title ?? source.url}
-                  />
-                </div>
-              </li>
+                <DeleteSourceButton
+                  sourceId={source.id}
+                  sourceTitle={source.title ?? source.url}
+                />
+              </Card>
             );
           })}
-        </ul>
+        </div>
       )}
 
       <SourceCatalog existingUrls={list.map((s) => s.url)} atCap={atCap} />

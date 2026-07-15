@@ -1,15 +1,11 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Sparkles } from "lucide-react";
 
 import { createServerClient } from "@/lib/supabase/server";
-import { Button } from "@/components/ui/button";
+import { AppNavLinks } from "@/components/nav/app-nav-links";
+import { UserMenu } from "@/components/nav/user-menu";
 import { signOut } from "./actions";
-
-const NAV = [
-  { href: "/drafts", label: "Drafts" },
-  { href: "/sources", label: "Sources" },
-  { href: "/settings", label: "Settings" },
-];
 
 export default async function AppLayout({
   children,
@@ -27,33 +23,24 @@ export default async function AppLayout({
 
   return (
     <div className="min-h-screen">
-      <header className="border-b">
-        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-6">
-          <div className="flex items-center gap-6">
-            <Link href="/drafts" className="font-semibold">
-              ContentPilot
+      <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur">
+        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3 sm:gap-6">
+            <Link
+              href="/drafts"
+              className="flex shrink-0 items-center gap-2 font-semibold tracking-tight"
+            >
+              <span className="flex h-7 w-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
+                <Sparkles className="h-4 w-4" />
+              </span>
+              <span className="hidden sm:inline">ContentPilot</span>
             </Link>
-            <nav className="flex items-center gap-4 text-sm text-muted-foreground">
-              {NAV.map((item) => (
-                <Link key={item.href} href={item.href} className="hover:text-foreground">
-                  {item.label}
-                </Link>
-              ))}
-            </nav>
+            <AppNavLinks />
           </div>
-          <div className="flex items-center gap-3">
-            <span className="hidden text-sm text-muted-foreground sm:inline">
-              {user.email}
-            </span>
-            <form action={signOut}>
-              <Button variant="outline" size="sm" type="submit">
-                Sign out
-              </Button>
-            </form>
-          </div>
+          <UserMenu email={user.email ?? ""} onSignOut={signOut} />
         </div>
       </header>
-      <main className="mx-auto max-w-5xl px-6 py-8">{children}</main>
+      <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">{children}</main>
     </div>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 
 import { STARTER_CATALOG } from "@/lib/ingest/starter-catalog";
 import { Button } from "@/components/ui/button";
@@ -16,8 +17,7 @@ import {
 type FeedState =
   | { status: "idle" }
   | { status: "adding" }
-  | { status: "added" }
-  | { status: "error"; message: string };
+  | { status: "added" };
 
 export function SourceCatalog({
   existingUrls,
@@ -42,14 +42,8 @@ export function SourceCatalog({
     });
     if (!res.ok) {
       const body = await res.json().catch(() => null);
-      setStates((s) => ({
-        ...s,
-        [url]: {
-          status: "error",
-          message:
-            body?.error?.message ?? "We couldn't add that feed — try again.",
-        },
-      }));
+      toast.error(body?.error?.message ?? "We couldn't add that feed — try again.");
+      setStates((s) => ({ ...s, [url]: { status: "idle" } }));
       return;
     }
     setStates((s) => ({ ...s, [url]: { status: "added" } }));
@@ -79,11 +73,6 @@ export function SourceCatalog({
                   >
                     <div className="min-w-0">
                       <p className="truncate text-sm">{feed.title}</p>
-                      {state.status === "error" && (
-                        <p className="text-xs text-destructive">
-                          {state.message}
-                        </p>
-                      )}
                     </div>
                     <Button
                       variant="outline"
