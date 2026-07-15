@@ -81,6 +81,23 @@ export const AddSourceBodySchema = z.object({
 });
 export type AddSourceBody = z.infer<typeof AddSourceBodySchema>;
 
+/** PATCH /api/drafts/[id] body — inline edits and status flips (MVP-10). */
+export const DraftUpdateSchema = z
+  .object({
+    body: z.string().min(1, "A draft can't be empty.").max(3000).optional(),
+    status: DraftStatusSchema.optional(),
+  })
+  .refine((patch) => patch.body !== undefined || patch.status !== undefined, {
+    message: "Provide a body or a status to update.",
+  });
+export type DraftUpdate = z.infer<typeof DraftUpdateSchema>;
+
+/** POST /api/drafts/[id]/regenerate body (MVP-11). */
+export const RegenerateBodySchema = z.object({
+  note: z.string().trim().max(1000).optional(),
+});
+export type RegenerateBody = z.infer<typeof RegenerateBodySchema>;
+
 /** summarize-article@v1 output (§8.4 validates every parsed LLM response). */
 export const SummaryResultSchema = z.object({
   summary: z.string().min(1).max(600),
