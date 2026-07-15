@@ -39,8 +39,12 @@ export async function updateSession(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const isAuthRoute = pathname.startsWith("/login") || pathname.startsWith("/auth");
   const isPublicRoot = pathname === "/";
+  // API routes do their own auth and must answer with §6.1-shaped JSON
+  // (401 for users, Bearer check for /api/cron/*) — redirecting them to the
+  // login PAGE would break cron invocations and fetch() callers alike.
+  const isApiRoute = pathname.startsWith("/api");
 
-  if (!user && !isAuthRoute && !isPublicRoot) {
+  if (!user && !isAuthRoute && !isPublicRoot && !isApiRoute) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     return NextResponse.redirect(url);

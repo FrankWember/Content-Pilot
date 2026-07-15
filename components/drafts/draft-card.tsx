@@ -1,8 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { toast } from "sonner";
+import { AlertTriangle, Check, Copy, RotateCcw, Sparkles } from "lucide-react";
 
 import type { DraftRow, DraftStatus, Goal } from "@/lib/types";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -23,6 +27,13 @@ const STATUS_LABEL: Record<DraftStatus, string> = {
   approved: "Approved",
   rejected: "Rejected",
   copied: "Copied",
+};
+
+const STATUS_VARIANT: Record<DraftStatus, "outline" | "secondary"> = {
+  pending: "outline",
+  approved: "secondary",
+  rejected: "outline",
+  copied: "secondary",
 };
 
 const AUTOSAVE_MS = 800;
@@ -46,7 +57,6 @@ export function DraftCard({
   const [flagReason, setFlagReason] = useState(draft.flag_reason);
 
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
-  const [actionError, setActionError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
   const [note, setNote] = useState("");
@@ -91,35 +101,34 @@ export function DraftCard({
   }
 
   async function copy() {
-    setActionError(null);
     try {
       await navigator.clipboard.writeText(body);
     } catch {
-      setActionError("We couldn't access your clipboard — copy manually.");
+      toast.error("We couldn't access your clipboard — copy manually.");
       return;
     }
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
     const previous = status;
     setStatus("copied"); // optimistic (§7.7)
-    if (!(await patchStatus("copied"))) {
+    if (await patchStatus("copied")) {
+      toast.success("Copied to clipboard");
+    } else {
       setStatus(previous);
-      setActionError("Copied to clipboard, but we couldn't save the status — try again.");
+      toast.error("Copied to clipboard, but we couldn't save the status — try again.");
     }
   }
 
   async function approve() {
-    setActionError(null);
     const previous = status;
     setStatus("approved"); // optimistic (§7.7)
     if (!(await patchStatus("approved"))) {
       setStatus(previous);
-      setActionError("We couldn't approve that draft — try again.");
+      toast.error("We couldn't approve that draft — try again.");
     }
   }
 
   async function regenerate() {
-    setActionError(null);
     setBusy("regenerate");
     const res = await fetch(`/api/drafts/${draft.id}/regenerate`, {
       method: "POST",
@@ -129,38 +138,56 @@ export function DraftCard({
     setBusy(null);
     if (!res.ok) {
       const errBody = await res.json().catch(() => null);
-      setActionError(errBody?.error?.message ?? "We couldn't regenerate that draft — try again.");
+      toast.error(errBody?.error?.message ?? "We couldn't regenerate that draft — try again.");
       return;
     }
     const { data } = await res.json();
     applyServerDraft(data as DraftRow);
     setNote("");
     setNoteOpen(false);
+    toast.success("Draft regenerated");
   }
 
   async function revert() {
-    setActionError(null);
     setBusy("revert");
     const res = await fetch(`/api/drafts/${draft.id}/revert`, { method: "POST" });
     setBusy(null);
     if (!res.ok) {
       const errBody = await res.json().catch(() => null);
-      setActionError(errBody?.error?.message ?? "We couldn't revert that draft — try again.");
+      toast.error(errBody?.error?.message ?? "We couldn't revert that draft — try again.");
       return;
     }
     const { data } = await res.json();
     applyServerDraft(data as DraftRow);
+    toast.success("Reverted to previous draft");
+  }
+
+  async function reject() {
+    if (!(await onReject(draft.id))) {
+      toast.error("We couldn't reject that draft — try again.");
+    }
   }
 
   return (
-    <Card>
-      <CardHeader className="space-y-2 pb-4">
+    <Card className="transition-shadow hover:shadow-md">
+      <CardHeader className="space-y-3 pb-4">
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="secondary">{GOAL_LABEL[draft.goal]}</Badge>
-          <Badge variant="outline">{STATUS_LABEL[status]}</Badge>
+          <AnimatePresence mode="popLayout" initial={false}>
+            <motion.span
+              key={status}
+              initial={{ opacity: 0, scale: 0.85 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.85 }}
+              transition={{ duration: 0.15 }}
+            >
+              <Badge variant={STATUS_VARIANT[status]}>{STATUS_LABEL[status]}</Badge>
+            </motion.span>
+          </AnimatePresence>
           {flagged && (
-            <Badge variant="destructive" title={flagReason ?? undefined}>
-              ⚠ Overlaps source
+            <Badge variant="destructive" className="gap-1">
+              <AlertTriangle className="h-3 w-3" />
+              Overlaps source
             </Badge>
           )}
           <span className="ml-auto text-xs text-muted-foreground">
@@ -180,7 +207,10 @@ export function DraftCard({
           </a>
         )}
         {flagged && flagReason && (
-          <p className="text-xs text-destructive">{flagReason}</p>
+          <Alert variant="destructive" className="py-2.5">
+            <AlertTriangle className="h-4 w-4 !top-2.5" />
+            <AlertDescription>{flagReason}</AlertDescription>
+          </Alert>
         )}
       </CardHeader>
       <CardContent className="space-y-3">
@@ -204,7 +234,8 @@ export function DraftCard({
 
         <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" onClick={copy}>
-            {copied ? "Copied ✓" : "Copy for LinkedIn"}
+            {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+            {copied ? "Copied" : "Copy for LinkedIn"}
           </Button>
           <Button
             size="sm"
@@ -218,13 +249,14 @@ export function DraftCard({
             size="sm"
             variant="ghost"
             className="text-muted-foreground hover:text-destructive"
-            onClick={() => onReject(draft.id)}
+            onClick={reject}
           >
             Reject
           </Button>
           <div className="ml-auto flex items-center gap-2">
             {historyLength > 0 && (
               <Button size="sm" variant="ghost" onClick={revert} disabled={busy !== null}>
+                <RotateCcw className="h-4 w-4" />
                 {busy === "revert" ? "Reverting…" : "Revert"}
               </Button>
             )}
@@ -234,31 +266,42 @@ export function DraftCard({
               onClick={() => setNoteOpen((open) => !open)}
               disabled={busy !== null}
             >
+              <Sparkles className="h-4 w-4" />
               Regenerate
             </Button>
           </div>
         </div>
 
-        {noteOpen && (
-          <div className="space-y-2 rounded-md border p-3">
-            <label htmlFor={`note-${draft.id}`} className="text-sm font-medium">
-              What should change? <span className="font-normal text-muted-foreground">(optional)</span>
-            </label>
-            <Textarea
-              id={`note-${draft.id}`}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              rows={2}
-              maxLength={1000}
-              placeholder="e.g. punchier hook, drop the second paragraph, more concrete example"
-            />
-            <Button size="sm" onClick={regenerate} disabled={busy !== null}>
-              {busy === "regenerate" ? "Regenerating…" : "Regenerate draft"}
-            </Button>
-          </div>
-        )}
-
-        {actionError && <p className="text-sm text-destructive">{actionError}</p>}
+        <AnimatePresence initial={false}>
+          {noteOpen && (
+            <motion.div
+              key="note-panel"
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: "auto", opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.2, ease: "easeInOut" }}
+              className="overflow-hidden"
+            >
+              <div className="space-y-2 rounded-md border bg-muted/30 p-3">
+                <label htmlFor={`note-${draft.id}`} className="text-sm font-medium">
+                  What should change?{" "}
+                  <span className="font-normal text-muted-foreground">(optional)</span>
+                </label>
+                <Textarea
+                  id={`note-${draft.id}`}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  rows={2}
+                  maxLength={1000}
+                  placeholder="e.g. punchier hook, drop the second paragraph, more concrete example"
+                />
+                <Button size="sm" onClick={regenerate} disabled={busy !== null}>
+                  {busy === "regenerate" ? "Regenerating…" : "Regenerate draft"}
+                </Button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </CardContent>
     </Card>
   );

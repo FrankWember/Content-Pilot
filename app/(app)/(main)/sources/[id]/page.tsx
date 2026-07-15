@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
+import { ArrowLeft, FileText } from "lucide-react";
 
 import { createServerClient } from "@/lib/supabase/server";
 import type { SourceItemRow, SourceRow } from "@/lib/types";
 import { GenerateDraftButton } from "@/components/sources/generate-draft-button";
 import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
 
 const STATUS_LABEL: Record<SourceItemRow["status"], string> = {
   new: "New",
@@ -53,9 +55,10 @@ export default async function SourceDetailPage({
       <div className="space-y-2">
         <Link
           href="/sources"
-          className="text-sm text-muted-foreground hover:text-foreground"
+          className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
         >
-          ← All sources
+          <ArrowLeft className="h-3.5 w-3.5" />
+          All sources
         </Link>
         <div className="flex items-center gap-2">
           <h1 className="text-2xl font-semibold">
@@ -73,38 +76,44 @@ export default async function SourceDetailPage({
       </div>
 
       {list.length === 0 ? (
-        <div className="rounded-lg border border-dashed p-8 text-center">
+        <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed p-10 text-center">
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted">
+            <FileText className="h-6 w-6 text-muted-foreground" />
+          </div>
           <h2 className="font-medium">No articles yet</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             Articles from this feed will appear here after the next poll.
           </p>
         </div>
       ) : (
-        <ul className="divide-y rounded-lg border">
+        <div className="space-y-3">
           {list.map((item) => (
-            <li key={item.id} className="space-y-1 p-4">
-              <div className="flex items-center justify-between gap-4">
+            <Card
+              key={item.id}
+              className="flex flex-wrap items-center justify-between gap-3 p-4"
+            >
+              <div className="min-w-0 space-y-1">
                 <a
                   href={item.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="min-w-0 truncate font-medium hover:underline"
+                  className="block truncate font-medium hover:underline"
                 >
                   {item.title}
                 </a>
-                <div className="flex shrink-0 items-center gap-3">
-                  <Badge variant="outline">{STATUS_LABEL[item.status]}</Badge>
-                  <GenerateDraftButton itemId={item.id} status={item.status} />
-                </div>
+                {item.published_at && (
+                  <p className="text-sm text-muted-foreground">
+                    {dateFormat.format(new Date(item.published_at))}
+                  </p>
+                )}
               </div>
-              {item.published_at && (
-                <p className="text-sm text-muted-foreground">
-                  {dateFormat.format(new Date(item.published_at))}
-                </p>
-              )}
-            </li>
+              <div className="flex shrink-0 items-center gap-3">
+                <Badge variant="outline">{STATUS_LABEL[item.status]}</Badge>
+                <GenerateDraftButton itemId={item.id} status={item.status} />
+              </div>
+            </Card>
           ))}
-        </ul>
+        </div>
       )}
     </section>
   );

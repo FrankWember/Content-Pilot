@@ -26,6 +26,10 @@ yarn-error.log*
 .env
 .env*.local
 
+# dev-only smoke-test helper (credential file + auth-bypass route, never ship)
+.smoke-pass
+/app/api/dev-login/
+
 # vercel
 .vercel
 

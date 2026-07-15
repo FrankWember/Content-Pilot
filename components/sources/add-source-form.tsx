@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { toast } from "sonner";
 
 import { MAX_SOURCES } from "@/lib/constants";
 import { AddSourceBodySchema, type AddSourceBody } from "@/lib/types";
@@ -13,7 +13,6 @@ import { Label } from "@/components/ui/label";
 
 export function AddSourceForm({ sourceCount }: { sourceCount: number }) {
   const router = useRouter();
-  const [serverError, setServerError] = useState<string | null>(null);
   const {
     register,
     handleSubmit,
@@ -24,7 +23,6 @@ export function AddSourceForm({ sourceCount }: { sourceCount: number }) {
   const atCap = sourceCount >= MAX_SOURCES;
 
   async function onSubmit(values: AddSourceBody) {
-    setServerError(null);
     const res = await fetch("/api/sources", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -32,11 +30,10 @@ export function AddSourceForm({ sourceCount }: { sourceCount: number }) {
     });
     if (!res.ok) {
       const body = await res.json().catch(() => null);
-      setServerError(
-        body?.error?.message ?? "We couldn't add that feed — try again."
-      );
+      toast.error(body?.error?.message ?? "We couldn't add that feed — try again.");
       return;
     }
+    toast.success("Feed added");
     reset();
     router.refresh();
   }
@@ -65,7 +62,6 @@ export function AddSourceForm({ sourceCount }: { sourceCount: number }) {
       {errors.url && (
         <p className="text-sm text-destructive">{errors.url.message}</p>
       )}
-      {serverError && <p className="text-sm text-destructive">{serverError}</p>}
       {atCap && (
         <p className="text-sm text-muted-foreground">
           You&apos;ve reached the {MAX_SOURCES}-feed limit — remove a feed to

@@ -26,6 +26,7 @@ require something beyond them, STOP and ask the human. Do not build ahead.
 |---|---|---|
 | App | Next.js 14+ App Router, TypeScript strict | No Pages Router, no separate backend |
 | UI | Tailwind + shadcn/ui | No other component libs, no CSS-in-JS |
+| Animation | Framer Motion (added 2026-07-15, UI polish pass) | No other motion libs |
 | DB + Auth | Supabase (Postgres, magic-link auth, RLS) | No Prisma, no custom auth |
 | Background work | Vercel Cron → protected API routes | No Celery, Redis, queues, workers |
 | LLM | Anthropic API via /lib/llm/ only | No OpenAI, no LangChain, no inline calls |
